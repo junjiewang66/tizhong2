@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 体重分析智能体</title>
+    <style>
+        :root { --primary-color: #4f46e5; --bg-color: #f3f4f6; --card-bg: #ffffff; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg-color); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; color: #1f2937; }
+        .container { background-color: var(--card-bg); width: 100%; max-width: 600px; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        h1 { text-align: center; color: var(--primary-color); margin-bottom: 1.5rem; }
+        textarea { width: 100%; height: 120px; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; resize: vertical; font-size: 16px; box-sizing: border-box; margin-bottom: 1.5rem; }
+        textarea:focus { outline: none; border-color: var(--primary-color); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
+        button { width: 100%; padding: 12px; background-color: var(--primary-color); color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background-color 0.2s; }
+        button:hover { background-color: #4338ca; }
+        button:disabled { background-color: #9ca3af; cursor: not-allowed; }
+        .result-area { margin-top: 2rem; padding: 1.5rem; background-color: #f9fafb; border-radius: 8px; border-left: 4px solid var(--primary-color); display: none; line-height: 1.6; white-space: pre-wrap; /* 保留换行格式 */ }
+        .loading { display: none; text-align: center; margin-top: 1rem; color: #6b7280; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>⚖️ AI 体重分析助手</h1>
+    
+    <label for="userInput" style="font-weight:600; display:block; margin-bottom:0.5rem;">请描述您的身体数据和饮食习惯：</label>
+    <textarea id="userInput" placeholder="例如：我身高175cm，体重80kg，平时喜欢吃油炸食品，不爱运动，请帮我分析一下。"></textarea>
+
+    <button id="analyzeBtn" onclick="analyzeWeight()">开始分析</button>
+
+    <div id="loading" class="loading">正在调用智能体分析中...</div>
+
+    <div id="result" class="result-area"></div>
+</div>
+
+<script>
+    // 配置信息
+    const APP_ID = '1f781d60648f4392a505ef18598b07d1'; 
+    const API_KEY = 'sk-400fabd5d89545499e4ca71d4b6d117f';
+
+    // 修正：使用百炼应用专用接口 (Native App API)
+    // 接口格式：POST https://dashscope.aliyuncs.com/api/v1/apps/{APP_ID}/completion
+    const API_URL = `https://dashscope.aliyuncs.com/api/v1/apps/${APP_ID}/completion`;
+
+    async function analyzeWeight() {
+        const input = document.getElementById('userInput').value.trim();
+        const btn = document.getElementById('analyzeBtn');
+        const loading = document.getElementById('loading');
+        const resultDiv = document.getElementById('result');
+
+        if (!input) { alert('请输入描述内容！'); return; }
+
+        // UI 状态更新
+        btn.disabled = true;
+        btn.innerText = '分析中...';
+        loading.style.display = 'block';
+        resultDiv.style.display = 'none';
+        resultDiv.innerText = '';
+
+        try {
+            // 修正：请求体格式不同
+            // 应用调用使用 input.prompt 结构，而不是 messages
+            const payload = {
+                input: {
+                    prompt: input
+                },
+                parameters: {}, // 可选参数
+                debug: {}       // 可选调试信息
+            };
+
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${API_KEY}`
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                console.error("API Error Detail:", errorData);
+                throw new Error(errorData.message || `请求失败: ${response.status}`);
+            }
+
+            const data = await response.json();
+
+            // 修正：解析结果路径不同
+            // 百炼应用返回结构通常在 output.text 中
+            if (data.output && data.output.text) {
+                resultDiv.innerText = data.output.text;
+                resultDiv.style.display = 'block';
+            } else {
+                alert('智能体返回数据格式异常，请查看控制台。');
+                console.log(data);
+            }
+
+        } catch (error) {
+            console.error('JS Error:', error);
+            // ⚠️ 跨域错误特别提示
+            if (error.message.includes('Failed to fetch') || error.name === 'TypeError') {
+                alert('请求被浏览器拦截 (CORS 错误)。\n\n原因：阿里云API出于安全考虑，默认不允许纯网页直接访问。\n\n解决方法：\n1. 安装浏览器插件 "Allow CORS" 开启测试。\n2. 或者将此逻辑部署到 Node.js/Python 后端。');
+            } else {
+                alert('调用出错：' + error.message);
+            }
+        } finally {
+            btn.disabled = false;
+            btn.innerText = '开始分析';
+            loading.style.display = 'none';
+        }
+    }
+</script>
+
+</body>
+</html>
